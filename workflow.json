@@ -1,5 +1,5 @@
 {
-  "name": "Telegram to Google Drive with Gemini",
+  "name": "Telegram to Google Drive with Gemini API",
   "nodes": [
     {
       "parameters": {
@@ -33,25 +33,35 @@
     },
     {
       "parameters": {
-        "model": "gemini-1.5-flash",
-        "prompt": "={{$node[\"Telegram Trigger\"].json.message.caption || 'Xin hãy phân tích và mô tả hình ảnh này'}}",
-        "options": {
-          "imagePropertyName": "data"
-        }
+        "method": "POST",
+        "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "key",
+              "value": "DÁN_API_KEY_CỦA_BẠN_VÀO_ĐÂY"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"contents\": [\n    {\n      \"parts\": [\n        {\n          \"text\": \"{{ $node[\\\"Telegram Trigger\\\"].json.message.caption || 'Hãy mô tả ngắn gọn hình ảnh này' }}\"\n        },\n        {\n          \"inline_data\": {\n            \"mime_type\": \"{{ $binary.data.mimeType }}\",\n            \"data\": \"{{ $binary.data.data }}\"\n          }\n        }\n      ]\n    }\n  ]\n}",
+        "options": {}
       },
       "id": "3",
-      "name": "Google Gemini",
-      "type": "n8n-nodes-base.googleGemini",
-      "typeVersion": 1,
+      "name": "Gemini AI API",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
       "position": [
         600,
         300
       ],
-      "notes": "Nhờ Gemini phân tích ảnh và yêu cầu"
+      "notes": "Gọi trực tiếp sang máy chủ AI của Google"
     },
     {
       "parameters": {
-        "jsCode": "const outputText = $input.item.json.text || JSON.stringify($input.item.json);\n$input.item.binary = $input.item.binary || {};\n$input.item.binary.data = {\n  data: Buffer.from(outputText).toString('base64'),\n  mimeType: 'text/plain',\n  fileName: 'result.txt'\n};\nreturn $input.item;"
+        "jsCode": "const outputText = $input.item.json.candidates[0].content.parts[0].text || 'Không có kết quả';\n$input.item.binary = $node[\"Download Image\"].binary || {};\n$input.item.binary.data = {\n  data: Buffer.from(outputText).toString('base64'),\n  mimeType: 'text/plain',\n  fileName: 'result.txt'\n};\nreturn $input.item;"
       },
       "id": "3.5",
       "name": "Format Text into File",
@@ -92,7 +102,7 @@
     {
       "parameters": {
         "chatId": "={{$node[\"Telegram Trigger\"].json.message.chat.id}}",
-        "text": "Đã xử lý hình ảnh qua AI Gemini thành công! \nFile đã được lưu vào Drive.\n\n📝 Trích đoạn: {{$node[\"Google Gemini\"].json.text}}",
+        "text": "Đã phân tích hình ảnh qua AI Gemini thành công! \nFile đã được lưu vào Drive.\n\n📝 Trích đoạn: {{$node[\"Gemini AI API\"].json.candidates[0].content.parts[0].text}}",
         "additionalFields": {}
       },
       "id": "5",
@@ -121,14 +131,14 @@
       "main": [
         [
           {
-            "node": "Google Gemini",
+            "node": "Gemini AI API",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Google Gemini": {
+    "Gemini AI API": {
       "main": [
         [
           {
