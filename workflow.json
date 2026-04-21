@@ -1,0 +1,166 @@
+{
+  "name": "Telegram to Google Drive with Gemini",
+  "nodes": [
+    {
+      "parameters": {
+        "updates": [
+          "message"
+        ],
+        "additionalFields": {}
+      },
+      "id": "1",
+      "name": "Telegram Trigger",
+      "type": "n8n-nodes-base.telegramTrigger",
+      "typeVersion": 1,
+      "position": [
+        200,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "download",
+        "fileId": "={{$json.message.photo[2].file_id || $json.message.photo[0].file_id}}"
+      },
+      "id": "2",
+      "name": "Download Image",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1,
+      "position": [
+        400,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "model": "gemini-1.5-flash",
+        "prompt": "={{$node[\"Telegram Trigger\"].json.message.caption || 'Xin hãy phân tích và mô tả hình ảnh này'}}",
+        "options": {
+          "imagePropertyName": "data"
+        }
+      },
+      "id": "3",
+      "name": "Google Gemini",
+      "type": "n8n-nodes-base.googleGemini",
+      "typeVersion": 1,
+      "position": [
+        600,
+        300
+      ],
+      "notes": "Nhờ Gemini phân tích ảnh và yêu cầu"
+    },
+    {
+      "parameters": {
+        "jsCode": "const outputText = $input.item.json.text || JSON.stringify($input.item.json);\n$input.item.binary = $input.item.binary || {};\n$input.item.binary.data = {\n  data: Buffer.from(outputText).toString('base64'),\n  mimeType: 'text/plain',\n  fileName: 'result.txt'\n};\nreturn $input.item;"
+      },
+      "id": "3.5",
+      "name": "Format Text into File",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        800,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "upload",
+        "driveId": {
+          "__rl": true,
+          "value": "My Drive",
+          "mode": "list",
+          "cachedResultName": "My Drive"
+        },
+        "folderId": {
+          "__rl": true,
+          "value": "1A2B3C4D5E6F7G8H9I0J",
+          "mode": "id"
+        },
+        "fileName": "={{$node[\"Telegram Trigger\"].json.message.caption || 'Ket_qua_Gemini'}}.txt",
+        "binaryPropertyName": "data"
+      },
+      "id": "4",
+      "name": "Upload to Google Drive",
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 2,
+      "position": [
+        1000,
+        300
+      ],
+      "notes": "Lưu kết quả text thành file TXT lên Drive"
+    },
+    {
+      "parameters": {
+        "chatId": "={{$node[\"Telegram Trigger\"].json.message.chat.id}}",
+        "text": "Đã xử lý hình ảnh qua AI Gemini thành công! \nFile đã được lưu vào Drive.\n\n📝 Trích đoạn: {{$node[\"Google Gemini\"].json.text}}",
+        "additionalFields": {}
+      },
+      "id": "5",
+      "name": "Reply Telegram",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1,
+      "position": [
+        1200,
+        300
+      ]
+    }
+  ],
+  "connections": {
+    "Telegram Trigger": {
+      "main": [
+        [
+          {
+            "node": "Download Image",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download Image": {
+      "main": [
+        [
+          {
+            "node": "Google Gemini",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini": {
+      "main": [
+        [
+          {
+            "node": "Format Text into File",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Text into File": {
+      "main": [
+        [
+          {
+            "node": "Upload to Google Drive",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upload to Google Drive": {
+      "main": [
+        [
+          {
+            "node": "Reply Telegram",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {}
+}
